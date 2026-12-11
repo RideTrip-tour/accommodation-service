@@ -1,5 +1,8 @@
+from typing import Annotated
+
 from pydantic import BaseModel, Field
 
+from app.schemas.constants import MAX_STARS, MIN_STARS
 from app.utils.enums import (
     HotelLocation,
     MealType,
@@ -7,6 +10,8 @@ from app.utils.enums import (
     RegionType,
     SettlementType,
 )
+
+HotelStars = Annotated[int, Field(ge=MIN_STARS, le=MAX_STARS)]
 
 
 class Region(BaseModel):
@@ -85,7 +90,7 @@ class RefundRule(BaseModel):
 
 class Cancellation(BaseModel):
     refund_type: RefundType
-    refund_rules: list[RefundRule] = []
+    refund_rules: list[RefundRule] = Field(default_factory=list)
 
 
 class Discount(BaseModel):
@@ -107,12 +112,12 @@ class HotelSnippet(BaseModel):
     hotel_id: str
     name: str
     location: Location
-    stars: int | None = Field(default=None, ge=1, le=5)
-    rating: str | None = None  # validate (from 1 to 5, one or no digit after coma)
+    stars: HotelStars | None = None
+    rating: str | None = None
     total_review_count: int
     total_image_count: int
-    images: list[HotelImage] = []
-    top_offers: list[TopOffer] = []
+    images: list[HotelImage] = Field(default_factory=list)
+    top_offers: list[TopOffer] = Field(default_factory=list)
     landing_url: str | None = None
 
 
@@ -155,24 +160,22 @@ class FeatureRating(BaseModel):
 
 
 class Rating(BaseModel):
-    rating: str | None = (
-        None  # validate (from 1 to 5. дробное число, один знак после запятой )
-    )
+    rating: str | None = None
     teaser: str | None = None
-    feature_ratings: list[FeatureRating] = []
+    feature_ratings: list[FeatureRating] = Field(default_factory=list)
 
 
 class HotelDetailResponse(BaseModel):
     hotel_id: str
     name: str
     location: Location
-    stars: int | None = Field(default=None, ge=1, le=5)
+    stars: HotelStars | None = None
     check_in: CheckTime | None = None
     check_out: CheckTime | None = None
     total_review_count: int
     total_image_count: int
     ratings: Rating | None = None
-    location_features: list[LocationFeature] = []
+    location_features: list[LocationFeature] = Field(default_factory=list)
     amenities: Amenities | None = None
 
 

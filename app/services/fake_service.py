@@ -34,12 +34,22 @@ from app.schemas.accommodation import (
     SuggestResponse,
     TopOffer,
 )
-from app.utils.enums import HotelLocation, MealType, RefundType, RegionType, SettlementType
+from app.utils.enums import (
+    HotelLocation,
+    MealType,
+    RefundType,
+    RegionType,
+    SettlementType,
+)
 
 
 class FakeAccommodationService:
     def __init__(self, faker: Faker):
         self.faker = faker
+
+    @staticmethod
+    def _matches_query(query: str, text: str) -> bool:
+        return not query or query.casefold() in text.casefold()
 
     def _generate_regions(self, query: str, count: int | None = None) -> list[Region]:
         actual_count = 10 if count is None else count
@@ -54,7 +64,7 @@ class FakeAccommodationService:
 
             city_name = self.faker.city()
 
-            if query and query.lower() not in city_name.lower():
+            if not self._matches_query(query, city_name):
                 continue
 
             geo_id = self.faker.random_int(min=1, max=10_000)
@@ -89,7 +99,7 @@ class FakeAccommodationService:
             company_name = self.faker.company()
             hotel_name = f"{prefix} «{company_name}»"
 
-            if query and query.lower() not in hotel_name.lower():
+            if not self._matches_query(query, hotel_name):
                 continue
 
             hotel_id = self.faker.random_int(min=1, max=100_000)
@@ -119,14 +129,7 @@ class FakeAccommodationService:
 
     def _generate_meal_info(self) -> MealInfo:
         meal = random.choice(list(MealType))
-        names = {
-            MealType.RO: "Без питания",
-            MealType.BB: "Завтрак",
-            MealType.HB: "Полупансион",
-            MealType.FB: "Полный пансион",
-            MealType.AI: "Всё включено",
-        }
-        return MealInfo(id=meal, name=names[meal])
+        return MealInfo(id=meal, name=meal.name_ru)
 
     def _generate_cancellation(self) -> Cancellation:
         refund_type = random.choice(list(RefundType))
@@ -183,44 +186,49 @@ class FakeAccommodationService:
         )
 
     def _generate_images(self, count: int = 3) -> list[HotelImage]:
-        images = []
-        for _ in range(count):
-            images.append(
-                HotelImage(
-                    url_template="https://avatars.mds.yandex.net/get-altay/200322/2a0000015b0b6a243dc584f534df710b4480/%s",
-                    sizes=[
-                        ImageSize(size="XXXS", height=29, width=50),
-                        ImageSize(size="XXL", height=640, width=1024),
-                    ],
-                )
+        return [
+            HotelImage(
+                url_template="https://avatars.mds.yandex.net/get-altay/200322/2a0000015b0b6a243dc584f534df710b4480/%s",
+                sizes=[
+                    ImageSize(size="XXXS", height=29, width=50),
+                    ImageSize(size="XXL", height=640, width=1024),
+                ],
             )
-        return images
+            for _ in range(count)
+        ]
+
+    def _generate_hotel_identity(self, query: str | None) -> tuple[str, str]:
+        city_name = query.capitalize() if query else self.faker.city()
+        hotel_name = (
+            f"{random.choice(['Отель', 'Гостиница', 'Курорт'])} "
+            f"{city_name} {self.faker.company_suffix()}"
+        )
+        return city_name, hotel_name
+
+    def _generate_location(self, city_name: str) -> Location:
+        return Location(
+            country_name="Россия",
+            settlement=Settlement(type=SettlementType.CITY, name=city_name),
+            address=self.faker.address(),
+            lon=self.faker.longitude(),
+            lat=self.faker.latitude(),
+        )
 
     def search_hotels(
         self, query: str, geo_id: int, page_limit: int = 10
     ) -> HotelsSearchResponse:
         snippets = []
 
-        # Генерируем нужное количество отелей
         for i in range(page_limit):
-            # Формируем красивое название отеля
-            city_name = query.capitalize() if query else self.faker.city()
-            hotel_name = f"{random.choice(['Отель', 'Гостиница', 'Курорт'])} {city_name} {self.faker.company_suffix()}"
+            city_name, hotel_name = self._generate_hotel_identity(query)
 
-            # Рассчитываем рейтинг и звезды
             stars = random.randint(1, 5)
             rating = round(random.uniform(3.0, 5.0), 1)
 
             snippet = HotelSnippet(
                 hotel_id=str(self.faker.random_int(min=1000000000, max=9999999999)),
                 name=hotel_name,
-                location=Location(
-                    country_name="Россия",
-                    settlement=Settlement(type=SettlementType.CITY, name=city_name),
-                    address=self.faker.address(),
-                    lon=self.faker.longitude(),
-                    lat=self.faker.latitude(),
-                ),
+                location=self._generate_location(city_name),
                 stars=stars,
                 rating=str(rating),
                 total_review_count=self.faker.random_int(10, 5000),
@@ -233,7 +241,6 @@ class FakeAccommodationService:
             )
             snippets.append(snippet)
 
-        # Формируем фейковый Bounding Box (координаты на карте)
         bbox = Bbox(
             lower_left=BboxPoint(lat=55.0, lon=37.0),
             upper_right=BboxPoint(lat=56.0, lon=38.0),
@@ -246,69 +253,84 @@ class FakeAccommodationService:
             bbox=bbox,
         )
 
-    def get_hotel_detail(self, hotel_id: str, query: str | None = "") -> HotelDetailResponse:
-        # Генерируем название города. Если query передан — используем его.
-        city_name = query.capitalize() if query else self.faker.city()
-        
-        # Название отеля
-        hotel_name = f"{random.choice(['Отель', 'Гостиница', 'Курорт'])} {city_name} {self.faker.company_suffix()}"
-        
-        # Локация
-        location = Location(
-            country_name="Россия",
-            settlement=Settlement(type=SettlementType.CITY, name=city_name),
-            address=self.faker.address(),
-            lon=self.faker.longitude(),
-            lat=self.faker.latitude()
-        )
+    def get_hotel_detail(
+        self, hotel_id: str, query: str | None = ""
+    ) -> HotelDetailResponse:
+        city_name, hotel_name = self._generate_hotel_identity(query)
+        location = self._generate_location(city_name)
 
         # Рейтинги
         ratings = Rating(
             rating=str(round(random.uniform(3.0, 5.0), 1)),
-            teaser=random.choice(["100% гостей понравилось питание", "Отличное расположение", "Чистые номера"]),
+            teaser=random.choice(
+                [
+                    "100% гостей понравилось питание",
+                    "Отличное расположение",
+                    "Чистые номера",
+                ]
+            ),
             feature_ratings=[
                 FeatureRating(name="Питание", positive_percent=random.randint(70, 100)),
                 FeatureRating(name="Чистота", positive_percent=random.randint(70, 100)),
-                FeatureRating(name="Расположение", positive_percent=random.randint(70, 100)),
-            ]
+                FeatureRating(
+                    name="Расположение", positive_percent=random.randint(70, 100)
+                ),
+            ],
         )
 
-        # Особенности расположения (Метро, Остановка, Центр)
         location_features = [
             LocationFeature(
                 location_type=HotelLocation.METRO,
-                name=self.faker.street_name(), # Фейковое название станции
-                coordinates=BboxPoint(lon=self.faker.longitude(), lat=self.faker.latitude()),
+                name=self.faker.street_name(),
+                coordinates=BboxPoint(
+                    lon=self.faker.longitude(), lat=self.faker.latitude()
+                ),
                 distance_meters=random.randint(100, 1500),
-                metro_line=MetroLine(name=f"{self.faker.word().capitalize()} линия", color="#ff0000")
+                metro_line=MetroLine(
+                    name=f"{self.faker.word().capitalize()} линия", color="#ff0000"
+                ),
             ),
             LocationFeature(
                 location_type=HotelLocation.STATION,
                 name=f"ост. «{self.faker.street_name()}»",
-                coordinates=BboxPoint(lon=self.faker.longitude(), lat=self.faker.latitude()),
-                distance_meters=random.randint(50, 500)
+                coordinates=BboxPoint(
+                    lon=self.faker.longitude(), lat=self.faker.latitude()
+                ),
+                distance_meters=random.randint(50, 500),
             ),
             LocationFeature(
                 location_type=HotelLocation.OTHER,
-                coordinates=BboxPoint(lon=self.faker.longitude(), lat=self.faker.latitude()),
-                name=f"{round(random.uniform(0.5, 5.0), 1)} км до центра"
-            )
+                coordinates=BboxPoint(
+                    lon=self.faker.longitude(), lat=self.faker.latitude()
+                ),
+                name=f"{round(random.uniform(0.5, 5.0), 1)} км до центра",
+            ),
         ]
 
-        # Удобства
-        amenities = Amenities(groups=[
-            AmenityGroup(name="Интернет", amenities=[
-                Amenity(id="wi_fi", name="Бесплатный Wi-Fi", is_important=True)
-            ]),
-            AmenityGroup(name="Питание", amenities=[
-                Amenity(id="restaurant", name="Ресторан", is_important=False),
-                Amenity(id="bar", name="Бар", is_important=False)
-            ]),
-            AmenityGroup(name="Спорт и отдых", amenities=[
-                Amenity(id="pool", name="Бассейн", is_important=True),
-                Amenity(id="gym", name="Тренажерный зал", is_important=False)
-            ])
-        ])
+        amenities = Amenities(
+            groups=[
+                AmenityGroup(
+                    name="Интернет",
+                    amenities=[
+                        Amenity(id="wi_fi", name="Бесплатный Wi-Fi", is_important=True)
+                    ],
+                ),
+                AmenityGroup(
+                    name="Питание",
+                    amenities=[
+                        Amenity(id="restaurant", name="Ресторан", is_important=False),
+                        Amenity(id="bar", name="Бар", is_important=False),
+                    ],
+                ),
+                AmenityGroup(
+                    name="Спорт и отдых",
+                    amenities=[
+                        Amenity(id="pool", name="Бассейн", is_important=True),
+                        Amenity(id="gym", name="Тренажерный зал", is_important=False),
+                    ],
+                ),
+            ]
+        )
 
         return HotelDetailResponse(
             hotel_id=hotel_id,
@@ -321,31 +343,21 @@ class FakeAccommodationService:
             total_image_count=self.faker.random_int(5, 100),
             ratings=ratings,
             location_features=location_features,
-            amenities=amenities
+            amenities=amenities,
         )
 
     def get_hotel_images(
-        self, 
-        hotel_id: str, 
-        page_limit: int = 10, 
-        page_token: str | None = None
+        self,
+        hotel_id: str,
+        page_limit: int = 10,
+        page_token: str | None = None,
     ) -> HotelImagesResponse:
-        # В реальном API общее количество фото хранится в БД. 
-        # Для моков сгенерируем случайное большое число.
         total_count = random.randint(20, 500)
-        
-        # Генерируем нужное количество картинок для текущей страницы
-        # Используем ваш метод _generate_images (он возвращает List[HotelImage])
         images = self._generate_images(page_limit)
-        
-        # Генерируем фейковый токен для следующей страницы, 
-        # чтобы тестеры могли проверить пагинацию
         next_token = str(random.randint(10, 50)) if page_limit < total_count else None
 
         return HotelImagesResponse(
-            total_image_count=total_count,
-            images=images,
-            next_page_token=next_token
+            total_image_count=total_count, images=images, next_page_token=next_token
         )
 
 

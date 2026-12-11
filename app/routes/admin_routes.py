@@ -1,16 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
+
+from app.routes.common import raise_not_found
 
 router = APIRouter(
     prefix="/api/admin/accommodations",
     tags=["Admin"],
 )
-
-
-def raise_not_found():
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Страница не найдена",
-    )
 
 
 @router.post("/feed/sync")
