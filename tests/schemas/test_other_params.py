@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.accommodation import (
+from app.routes.query_params import (
     AccommodationOffersParams,
     AccommodationReviewsParams,
     AccommodationSearchParams,

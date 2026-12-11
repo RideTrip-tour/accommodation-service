@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.schemas.accommodation import (
+from app.routes.query_params import (
     AccommodationOffersParams,
     AccommodationReviewsParams,
     AccommodationSearchParams,
