@@ -29,7 +29,6 @@ class AccommodationSearchParams(
     BaseGuestsParams,
     TempQueryParam,
 ):
-
     bbox: str | None = None
     order_by: HotelOrder = HotelOrder.RELEVANCE_DESC
     hotel_id: str | None = Field(default=None, min_length=1)
