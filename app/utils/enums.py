@@ -30,6 +30,20 @@ class AccommodationType(str, Enum):
     GLAMPING = "glamping"
     APARTMENT = "apartment"
 
+    @property
+    def name_ru(self) -> str:
+        names = {
+            AccommodationType.HOTEL: "Гостиница",
+            AccommodationType.HOSTEL: "Хостел",
+            AccommodationType.CAMPING: "Кемпинг",
+            AccommodationType.TOURIST_RESORT: "Турбаза",
+            AccommodationType.HOLIDAY_HOME: "Дом отдыха",
+            AccommodationType.SANATORIUM: "Санаторий",
+            AccommodationType.GLAMPING: "Глэмпинг",
+            AccommodationType.APARTMENT: "Апартаменты",
+        }
+        return names.get(self, self.value)
+
 
 class HotelRating(float, Enum):
     THREE = 3.0

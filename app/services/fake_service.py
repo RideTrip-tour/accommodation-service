@@ -14,6 +14,8 @@ from app.schemas.accommodation import (
     CheckTime,
     Discount,
     FeatureRating,
+    FilterOption,
+    FilterResponse,
     HotelDetailResponse,
     HotelImage,
     HotelImagesResponse,
@@ -35,6 +37,7 @@ from app.schemas.accommodation import (
     TopOffer,
 )
 from app.utils.enums import (
+    AccommodationType,
     HotelLocation,
     MealType,
     RefundType,
@@ -53,8 +56,8 @@ class FakeAccommodationService:
 
     def _generate_regions(self, query: str, count: int | None = None) -> list[Region]:
         actual_count = 10 if count is None else count
-        regions = []
-        used_geo_ids = set()
+        regions: list[Region] = []
+        used_geo_ids: set[int] = set()
 
         attempt = 0
         max_attempts = 1000
@@ -86,8 +89,8 @@ class FakeAccommodationService:
         self, query: str, count: int | None = None
     ) -> list[HotelShort]:
         actual_count = 10 if count is None else count
-        hotels = []
-        used_hotel_ids = set()
+        hotels: list[HotelShort] = []
+        used_hotel_ids: set[int] = set()
 
         attempt = 0
         max_attempts = 1000
@@ -135,7 +138,6 @@ class FakeAccommodationService:
         refund_type = random.choice(list(RefundType))
         rules = []
 
-        # Генерируем простые правила отмены
         if refund_type == RefundType.FULLY_REFUNDABLE:
             rules.append(
                 RefundRule(
@@ -161,18 +163,19 @@ class FakeAccommodationService:
 
     def _generate_top_offer(self) -> TopOffer:
         base_price = self.faker.random_int(2000, 50000)
-        has_discount = random.random() > 0.7  # 30% шанс на скидку
+        has_discount = random.random() > 0.7
 
         discount = None
         if has_discount:
+            discount_percent = random.choice([10, 15, 20, 30])
             discount = Discount(
                 strikethrough_price=base_price,
-                percent=random.choice([10, 15, 20, 30]),
+                percent=discount_percent,
                 reason=random.choice(
                     ["Летнее предложение", "Раннее бронирование", "Черная пятница"]
                 ),
             )
-            base_price = int(base_price * (1 - discount.percent / 100))
+            base_price = int(base_price * (1 - discount_percent / 100))
 
         return TopOffer(
             name=random.choice(
@@ -210,12 +213,12 @@ class FakeAccommodationService:
             country_name="Россия",
             settlement=Settlement(type=SettlementType.CITY, name=city_name),
             address=self.faker.address(),
-            lon=self.faker.longitude(),
-            lat=self.faker.latitude(),
+            lon=float(self.faker.longitude()),
+            lat=float(self.faker.latitude()),
         )
 
     def search_hotels(
-        self, query: str, geo_id: int, page_limit: int = 10
+        self, query: str | None, geo_id: int | None, page_limit: int = 10
     ) -> HotelsSearchResponse:
         snippets = []
 
@@ -259,7 +262,6 @@ class FakeAccommodationService:
         city_name, hotel_name = self._generate_hotel_identity(query)
         location = self._generate_location(city_name)
 
-        # Рейтинги
         ratings = Rating(
             rating=str(round(random.uniform(3.0, 5.0), 1)),
             teaser=random.choice(
@@ -283,7 +285,7 @@ class FakeAccommodationService:
                 location_type=HotelLocation.METRO,
                 name=self.faker.street_name(),
                 coordinates=BboxPoint(
-                    lon=self.faker.longitude(), lat=self.faker.latitude()
+                    lon=float(self.faker.longitude()), lat=float(self.faker.latitude())
                 ),
                 distance_meters=random.randint(100, 1500),
                 metro_line=MetroLine(
@@ -294,14 +296,14 @@ class FakeAccommodationService:
                 location_type=HotelLocation.STATION,
                 name=f"ост. «{self.faker.street_name()}»",
                 coordinates=BboxPoint(
-                    lon=self.faker.longitude(), lat=self.faker.latitude()
+                    lon=float(self.faker.longitude()), lat=float(self.faker.latitude())
                 ),
                 distance_meters=random.randint(50, 500),
             ),
             LocationFeature(
                 location_type=HotelLocation.OTHER,
                 coordinates=BboxPoint(
-                    lon=self.faker.longitude(), lat=self.faker.latitude()
+                    lon=float(self.faker.longitude()), lat=float(self.faker.latitude())
                 ),
                 name=f"{round(random.uniform(0.5, 5.0), 1)} км до центра",
             ),
@@ -358,6 +360,18 @@ class FakeAccommodationService:
 
         return HotelImagesResponse(
             total_image_count=total_count, images=images, next_page_token=next_token
+        )
+
+    def get_filters(self) -> FilterResponse:
+        meal_types = [
+            FilterOption(id=meal.value, name=meal.name_ru) for meal in MealType
+        ]
+        accommodation_types = [
+            FilterOption(id=accom.value, name=accom.name_ru)
+            for accom in AccommodationType
+        ]
+        return FilterResponse(
+            meal_types=meal_types, accommodation_types=accommodation_types
         )
 
 

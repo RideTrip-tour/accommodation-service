@@ -195,3 +195,13 @@ class HotelImagesResponse(BaseModel):
     total_image_count: int
     images: list[HotelImage]
     next_page_token: str | None = None
+
+
+class FilterOption(BaseModel):
+    id: str
+    name: str
+
+
+class FilterResponse(BaseModel):
+    meal_types: list[FilterOption]
+    accommodation_types: list[FilterOption]

@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.constants import (
     DEFAULT_LIMIT,
     DEFAULT_PAGE_LIMIT,
+    MAX_LENGTH,
     MAX_LIMIT,
     MAX_PAGE_LIMIT,
     MAX_STARS,
@@ -22,6 +23,15 @@ class BaseAccommodationParams(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         str_strip_whitespace=True,
+    )
+
+
+class TempQueryParam(BaseAccommodationParams):
+    query: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_LENGTH,
+        description="Временный параметр для моков. В реальном API отсутствует. Используется для генерации названий.",
     )
 
 

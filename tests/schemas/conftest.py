@@ -44,6 +44,7 @@ def valid_search_params(valid_dates, valid_location, valid_guests):
         **valid_dates,
         **valid_location,
         **valid_guests,
+        "query": "London",
     }
 
 

@@ -16,6 +16,7 @@ from app.schemas.query_params.base import (
     BaseLocationParams,
     BasePaginationParams,
     BaseSearchPaginationParams,
+    TempQueryParam,
 )
 from app.utils.enums import HotelOrder
 
@@ -26,8 +27,8 @@ class AccommodationSearchParams(
     BaseSearchPaginationParams,
     BaseAccommodationFilters,
     BaseGuestsParams,
+    TempQueryParam,
 ):
-    query: str = Field(min_length=1, max_length=MAX_LENGTH)
 
     bbox: str | None = None
     order_by: HotelOrder = HotelOrder.RELEVANCE_DESC
@@ -92,5 +93,5 @@ class AccommodationImagesParams(BaseSearchPaginationParams):
     )
 
 
-class AccommodationDetailParams(BaseAccommodationParams):
-    query: str | None = None
+class AccommodationDetailParams(TempQueryParam, BaseAccommodationParams):
+    pass
