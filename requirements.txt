@@ -23,6 +23,8 @@ certifi==2026.10.23
     #   httpx
 click==8.5.0
     # via uvicorn
+faker==40.69.0
+    # via -r requirements.in
 fastapi==0.143.3
     # via
     #   -r requirements.in
@@ -96,6 +98,8 @@ typing-inspection==0.4.4
     #   fastapi
     #   pydantic
     #   pydantic-settings
+tzdata==2026.6
+    # via faker
 uvicorn[standard]==0.54.0
     # via -r requirements.in
 watchfiles==1.3.0
