@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.schemas.accommodation import (
+from app.routes.query_params import (
     AccommodationOffersParams,
     AccommodationReviewsParams,
     AccommodationSearchParams,
@@ -44,6 +44,7 @@ def valid_search_params(valid_dates, valid_location, valid_guests):
         **valid_dates,
         **valid_location,
         **valid_guests,
+        "query": "London",
     }
 
 

@@ -1,13 +1,19 @@
-from typing import Annotated
+from fastapi import APIRouter
 
-from fastapi import APIRouter, HTTPException, Path, Query, status
-
+from app.routes.query_params import (
+    AccommodationServiceDep,
+    HotelDetailQuery,
+    HotelIdQuery,
+    ImagesQuery,
+    SearchQuery,
+    SuggestQuery,
+)
 from app.schemas.accommodation import (
-    AccommodationOffersParams,
-    AccommodationReviewsParams,
-    AccommodationSearchParams,
-    AccommodationSuggestParams,
-    AccommodationTopOffersParams,
+    FilterResponse,
+    HotelDetailResponse,
+    HotelImagesResponse,
+    HotelsSearchResponse,
+    SuggestResponse,
 )
 
 router = APIRouter(
@@ -16,60 +22,54 @@ router = APIRouter(
 )
 
 
-def raise_not_found():
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Страница не найдена",
+@router.get("/suggest", response_model=SuggestResponse)
+async def suggest(
+    params: SuggestQuery,
+    service: AccommodationServiceDep,
+):
+    """Возвращает подсказки в виде списка регионов и отелей по введенному поисковому запросу."""
+    return service.generate_fake_suggest(
+        params.query, params.region_limit, params.hotel_limit
     )
 
 
-@router.get("/suggest")
-async def suggest(
-    params: Annotated[AccommodationSuggestParams, Query()],
-):
-    raise_not_found()
-
-
-@router.get("/search")
+@router.get("/search", response_model=HotelsSearchResponse)
 async def search(
-    params: Annotated[AccommodationSearchParams, Query()],
+    params: SearchQuery,
+    service: AccommodationServiceDep,
 ):
-    raise_not_found()
+    """
+    Возвращает список отельных сниппетов.
+    Все фильтры принимаются для совместимости с контрактом,
+    но в текущей версии моков не применяются.
+    Сервис вернет случайные отели, игнорируя фильтры.
+    """
+    return service.search_hotels(params.query, params.geo_id, params.page_limit)
 
 
-@router.get("/top-offers")
-async def get_top_offers(
-    params: Annotated[AccommodationTopOffersParams, Query()],
+@router.get("/filters", response_model=FilterResponse)
+async def get_filters(service: AccommodationServiceDep):
+    """Возвращает справочники для фильтров (типы питания, размещения).
+    Данные формируются из внутренних Enum-справочников сервиса."""
+    return service.get_filters()
+
+
+@router.get("/{hotel_id}/images", response_model=HotelImagesResponse)
+async def get_hotel_images(
+    hotel_id: HotelIdQuery,
+    service: AccommodationServiceDep,
+    params: ImagesQuery,
 ):
-    raise_not_found()
+    """Возвращает список изображений (фотографий) отеля по идентификатору — метаинформация об изображении и URL изображения.
+    url_template моковый"""
+    return service.get_hotel_images(hotel_id, params.page_limit, params.page_token)
 
 
-@router.get("/filters")
-async def get_filters():
-    raise_not_found()
-
-
-@router.get("/{hotel_id}/images")
-async def get_hotel_images(hotel_id: Annotated[str, Path(min_length=1)]):
-    raise_not_found()
-
-
-@router.get("/{hotel_id}/offers")
-async def get_hotel_offers(
-    hotel_id: Annotated[str, Path(min_length=1)],
-    params: Annotated[AccommodationOffersParams, Query()],
+@router.get("/{hotel_id}", response_model=HotelDetailResponse)
+async def get_hotel(
+    hotel_id: HotelIdQuery,
+    service: AccommodationServiceDep,
+    params: HotelDetailQuery,
 ):
-    raise_not_found()
-
-
-@router.get("/{hotel_id}/reviews")
-async def get_hotel_reviews(
-    hotel_id: Annotated[str, Path(min_length=1)],
-    params: Annotated[AccommodationReviewsParams, Query()],
-):
-    raise_not_found()
-
-
-@router.get("/{hotel_id}")
-async def get_hotel(hotel_id: Annotated[str, Path(min_length=1)]):
-    raise_not_found()
+    """Возвращает детальную информацию об отеле по идентификатору отеля."""
+    return service.get_hotel_detail(hotel_id, params.query)
